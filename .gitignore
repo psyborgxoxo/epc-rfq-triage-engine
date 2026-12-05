@@ -3,3 +3,6 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+triage_output.json
+triage_brief.md
+*.xlsx

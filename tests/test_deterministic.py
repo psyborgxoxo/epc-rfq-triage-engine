@@ -2,6 +2,9 @@ from langgraph.types import Command
 from src.graph import build_rfq_graph
 from src.pricing import compute_boq_metrics
 from src.schemas import BOQLineItem, RFQPayload
+from openpyxl import Workbook
+from src.agent import export_triage_artifacts
+from src.loader import load_rfq_from_boq
 
 
 def test_auto_approve_healthy_margin():
@@ -67,3 +70,50 @@ def test_hitl_high_value_rejection():
         config=config,
     )
     assert resumed["final_status"] == "REJECTED_BY_COMMERCIAL"
+
+def test_load_boq_from_csv_and_xlsx(tmp_path):
+    csv_file = tmp_path / "sample_boq.csv"
+    csv_file.write_text(
+        "Item Code,Description,Qty,Unit Cost,Unit Price\n"
+        "CRN-100T,100T Mobile Crane,10,8000,10500\n"
+        "RIG-CREW,Certified Riggers,20,3000,4000\n",
+        encoding="utf-8",
+    )
+    rfq_csv = load_rfq_from_boq(csv_file, rfq_id="RFQ-CSV-001")
+    assert rfq_csv["rfq_id"] == "RFQ-CSV-001"
+    assert len(rfq_csv["line_items"]) == 2
+    assert rfq_csv["line_items"][0]["unit_bid_sar"] == 10500.0
+
+    xlsx_file = tmp_path / "sample_boq.xlsx"
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["Code", "Scope", "Quantity", "Cost", "Bid"])
+    ws.append(["CAB-MOD", "Portable Site Cabin", 4, 15000, 19500])
+    wb.save(xlsx_file)
+
+    rfq_xlsx = load_rfq_from_boq(xlsx_file, rfq_id="RFQ-XLSX-001")
+    assert rfq_xlsx["rfq_id"] == "RFQ-XLSX-001"
+    assert len(rfq_xlsx["line_items"]) == 1
+    assert rfq_xlsx["line_items"][0]["item_code"] == "CAB-MOD"
+
+
+def test_export_triage_artifacts(tmp_path):
+    mock_state = {
+        "rfq": {
+            "rfq_id": "RFQ-TEST-99",
+            "client": "Nesma & Partners",
+            "project_name": "Jubail Support",
+            "site_location": "Al Jubail Industrial City",
+            "line_items": [{"item_code": "CRN-100T", "quantity": 5, "unit_cost_sar": 8000, "unit_bid_sar": 10000}],
+        },
+        "total_cost_sar": 40000.0,
+        "total_bid_sar": 50000.0,
+        "gross_margin_pct": 20.0,
+        "final_status": "AUTO_APPROVED",
+        "escalation_reasons": [],
+        "override_notes": "",
+    }
+    json_path, md_path = export_triage_artifacts(mock_state, "Approved brief.", output_dir=tmp_path)
+    assert json_path.exists()
+    assert md_path.exists()
+    assert "RFQ-TEST-99" in md_path.read_text(encoding="utf-8")

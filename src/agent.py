@@ -1,7 +1,11 @@
+import argparse
+import json
+from pathlib import Path
 from groq import Groq
 from langgraph.types import Command
 from src.config import GROQ_API_KEY, MODEL
 from src.graph import build_rfq_graph
+from src.loader import load_rfq_from_boq
 
 SAMPLE_RFQ = {
     "rfq_id": "ARIBA-RFQ-2026-0842",
@@ -45,19 +49,84 @@ def generate_executive_brief(final_state: dict) -> str:
         model=MODEL,
         temperature=0.0,
         messages=[
-            {"role": "system", "content": "You are a Senior EPC Commercial Bid Manager in Al Jubail."},
+            {
+                "role": "system",
+                "content": (
+                    "You are a Senior EPC Commercial Bid Manager in Al Jubail. "
+                    "Use ONLY the exact figures, escalation reasons, and override notes provided. "
+                    "Never invent baselines, pipeline values, schedule percentages, or unverified claims."
+                ),
+            },
             {"role": "user", "content": prompt},
         ],
     )
     return resp.choices[0].message.content or ""
 
 
-def run_interactive_triage():
-    graph = build_rfq_graph()
-    config = {"configurable": {"thread_id": SAMPLE_RFQ["rfq_id"]}}
+def export_triage_artifacts(final_state: dict, brief: str, output_dir: str | Path = ".") -> tuple[Path, Path]:
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
 
-    print(f"[Triage] Evaluating {SAMPLE_RFQ['rfq_id']}...")
-    state = graph.invoke({"rfq": SAMPLE_RFQ}, config=config)
+    json_path = out / "triage_output.json"
+    md_path = out / "triage_brief.md"
+
+    payload = {
+        "rfq_id": final_state["rfq"]["rfq_id"],
+        "client": final_state["rfq"]["client"],
+        "project_name": final_state["rfq"]["project_name"],
+        "site_location": final_state["rfq"].get("site_location", "Al Jubail Industrial City"),
+        "total_cost_sar": final_state["total_cost_sar"],
+        "total_bid_sar": final_state["total_bid_sar"],
+        "gross_margin_pct": final_state["gross_margin_pct"],
+        "final_status": final_state["final_status"],
+        "escalation_reasons": final_state.get("escalation_reasons", []),
+        "override_notes": final_state.get("override_notes", ""),
+        "line_items": final_state["rfq"]["line_items"],
+        "executive_brief": brief,
+    }
+    json_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    md_content = (
+        f"# Commercial Triage Brief — {payload['rfq_id']}\n\n"
+        f"- **Client:** {payload['client']}\n"
+        f"- **Project:** {payload['project_name']}\n"
+        f"- **Location:** {payload['site_location']}\n"
+        f"- **Total Cost:** {payload['total_cost_sar']:,.2f} SAR\n"
+        f"- **Total Bid:** {payload['total_bid_sar']:,.2f} SAR\n"
+        f"- **Gross Margin:** {payload['gross_margin_pct']}%\n"
+        f"- **Final Status:** {payload['final_status']}\n\n"
+        f"## Executive Brief\n\n{brief}\n"
+    )
+    md_path.write_text(md_content, encoding="utf-8")
+    return json_path, md_path
+
+
+def run_interactive_triage():
+    parser = argparse.ArgumentParser(description="EPC RFQ Triage & Margin Guardrail Engine")
+    parser.add_argument("--boq", type=str, help="Path to client BOQ file (.xlsx or .csv)")
+    parser.add_argument("--rfq-id", type=str, help="Optional RFQ identifier")
+    parser.add_argument("--client", type=str, default="Tier-1 EPC Client (KSA)", help="Client name")
+    parser.add_argument("--project", type=str, default="EPC Industrial Support Package", help="Project name")
+    parser.add_argument("--location", type=str, default="Al Jubail Industrial City", help="Site location")
+    args = parser.parse_args()
+
+    if args.boq:
+        rfq_data = load_rfq_from_boq(
+            args.boq,
+            rfq_id=args.rfq_id,
+            client=args.client,
+            project_name=args.project,
+            site_location=args.location,
+        )
+        print(f"[Input] Loaded {len(rfq_data['line_items'])} BOQ line items from {args.boq}")
+    else:
+        rfq_data = SAMPLE_RFQ
+
+    graph = build_rfq_graph()
+    config = {"configurable": {"thread_id": rfq_data["rfq_id"]}}
+
+    print(f"[Triage] Evaluating {rfq_data['rfq_id']}...")
+    state = graph.invoke({"rfq": rfq_data}, config=config)
 
     snapshot = graph.get_state(config)
     if snapshot.next:
@@ -71,6 +140,9 @@ def run_interactive_triage():
     print(f"\n[Final Status] {state['final_status']} (Margin: {state['gross_margin_pct']}%)")
     brief = generate_executive_brief(state)
     print("\n--- Executive Commercial Brief ---\n" + brief)
+
+    json_path, md_path = export_triage_artifacts(state, brief)
+    print(f"\n[Export] Saved local triage artifacts -> {json_path.resolve()} & {md_path.resolve()}")
 
 
 if __name__ == "__main__":
