@@ -1,5 +1,7 @@
+import sqlite3
+from pathlib import Path
 from typing import Literal
-from langgraph.checkpoint.memory import MemorySaver
+from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 from src.pricing import compute_boq_metrics
@@ -38,7 +40,7 @@ def finalize_node(state: RFQState) -> dict:
     return {"final_status": status}
 
 
-def build_rfq_graph():
+def build_rfq_graph(db_path: str | Path = "rfq_checkpoints.db"):
     builder = StateGraph(RFQState)
     builder.add_node("price_and_triage", price_and_triage_node)
     builder.add_node("hitl_review", hitl_review_node)
@@ -53,4 +55,7 @@ def build_rfq_graph():
     builder.add_edge("hitl_review", "finalize")
     builder.add_edge("finalize", END)
 
-    return builder.compile(checkpointer=MemorySaver())
+    conn = sqlite3.connect(str(db_path), check_same_thread=False)
+    checkpointer = SqliteSaver(conn)
+    checkpointer.setup()
+    return builder.compile(checkpointer=checkpointer)

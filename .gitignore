@@ -6,3 +6,6 @@ __pycache__/
 triage_output.json
 triage_brief.md
 *.xlsx
+
+rfq_checkpoints.db*
+*.sqlite*

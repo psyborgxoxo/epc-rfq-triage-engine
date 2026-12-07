@@ -117,3 +117,30 @@ def test_export_triage_artifacts(tmp_path):
     assert json_path.exists()
     assert md_path.exists()
     assert "RFQ-TEST-99" in md_path.read_text(encoding="utf-8")
+
+
+def test_sqlite_checkpoint_survives_restart(tmp_path):
+    db_file = tmp_path / "test_checkpoints.db"
+    config = {"configurable": {"thread_id": "RFQ-PERSIST-01"}}
+    low_margin_rfq = {
+        "rfq_id": "RFQ-PERSIST-01",
+        "client": "Samsung E&A",
+        "project_name": "Persistence Test",
+        "site_location": "Al Jubail Industrial City",
+        "line_items": [{"item_code": "CRN-100T","description": "100T Mobile Crane", "quantity": 10, "unit_cost_sar": 9000, "unit_bid_sar": 10000}],
+    }
+
+    # Session 1: Graph pauses at HITL gate and exits
+    graph_session_1 = build_rfq_graph(db_path=db_file)
+    graph_session_1.invoke({"rfq": low_margin_rfq}, config=config)
+    assert graph_session_1.get_state(config).next
+
+    # Session 2: Fresh graph instance loads state from disk and resumes
+    graph_session_2 = build_rfq_graph(db_path=db_file)
+    assert graph_session_2.get_state(config).next
+    resumed = graph_session_2.invoke(
+        Command(resume={"decision": "approved", "notes": "Approved after restart"}),
+        config=config,
+    )
+    assert resumed["final_status"] == "APPROVED_WITH_OVERRIDE"
+    assert resumed["override_notes"] == "Approved after restart"
