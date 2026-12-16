@@ -14,3 +14,9 @@ quotation_import.csv
 quotation_import.xlsx
 
 logs/
+*.db
+quotation_import.*
+stage1_prequal_output.json
+apollo_priority_queue.json
+crm_outreach_queue.*
+enrichment_cache.json

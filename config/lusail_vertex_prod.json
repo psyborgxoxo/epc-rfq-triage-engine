@@ -1,17 +1,28 @@
-﻿{
+{
   "company_profile": {
     "legal_name": "Lusail Vertex Company",
     "location": "Al Jubail, Kingdom of Saudi Arabia",
     "aramco_vendor_id": "10121275",
-    "certifications": ["ISO 9001", "ISO 14001", "ISO 45001"],
-    "core_services": [],
-    "approved_capability_statement": "",
+    "certifications": [
+      "ISO 9001",
+      "ISO 14001",
+      "ISO 45001"
+    ],
+    "core_services": [
+      "Industrial Manpower Supply (Aramco-Certified Riggers, Welders, QA/QC, HSE)",
+      "Heavy Lifting & Engineered Rigging Operations",
+      "Heavy Equipment Rental (Mobile Cranes, Excavators, Manlifts)",
+      "Scaffolding Erection & Plant Turnaround Maintenance",
+      "Portable Cabins, Site Logistics & Heavy Haulage",
+      "Civil & MEP Industrial Support Works"
+    ],
+    "approved_capability_statement": "Lusail Vertex Company (Al Jubail, KSA | Saudi Aramco Vendor ID: 10121275 | ISO 9001, ISO 14001 & ISO 45001 Certified) delivers rapid-mobilization industrial manpower, certified heavy lifting/rigging, crane and equipment rental, scaffolding, and shutdown maintenance support across Eastern Province EPC and petrochemical sites.",
     "email_signature": {
-      "sender_name": "",
-      "title": "",
-      "phone": "",
-      "website": "",
-      "linkedin": ""
+      "sender_name": "Commercial & BD Operations",
+      "title": "EPC Turnaround & Industrial Support Division",
+      "phone": "+966-13-000-0000",
+      "website": "https://lusailvertex.com",
+      "linkedin": "https://www.linkedin.com/company/lusail-vertex"
     },
     "restricted_claims": [
       "Do not invent unverified project awards or client endorsements",
@@ -31,13 +42,25 @@
       "Saudi Aramco",
       "Samsung E&A"
     ],
-    "allowed_statuses": ["New", "Contacted", "Qualified", "Lost", "Won"]
+    "allowed_statuses": [
+      "New",
+      "Contacted",
+      "Qualified",
+      "Lost",
+      "Won"
+    ]
   },
   "boq_and_quotation": {
     "currency": "SAR",
     "vat_rate_pct": 15.0,
     "vat_mode": "exclusive",
-    "standard_uoms": ["Day", "Month", "Hour", "Unit", "Lot"],
+    "standard_uoms": [
+      "Day",
+      "Month",
+      "Hour",
+      "Unit",
+      "Lot"
+    ],
     "multi_sheet_enabled": true,
     "quotation_software_export_columns": [
       "Line_No",
