@@ -100,11 +100,11 @@ class ProductionConfig(BaseModel):
 
 
 def load_production_config(config_path: str | Path | None = None) -> ProductionConfig:
-    """Load and validate lusail_vertex_prod.json from explicit path, env var, or default."""
+    """Load and validate lusail_vertex_prod.json (BOM-safe for Windows PowerShell/Notepad)."""
     resolved = Path(config_path or os.getenv("LUSAIL_CONFIG_PATH") or DEFAULT_CONFIG_PATH)
     if not resolved.exists():
         return ProductionConfig()
-    raw_data = json.loads(resolved.read_text(encoding="utf-8"))
+    raw_data = json.loads(resolved.read_text(encoding="utf-8-sig"))
     return ProductionConfig.model_validate(raw_data)
 
 

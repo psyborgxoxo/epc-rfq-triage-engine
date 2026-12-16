@@ -1,9 +1,10 @@
-import argparse
+﻿import argparse
 import json
 from pathlib import Path
 from groq import Groq
 from langgraph.types import Command
 from src.config import GROQ_API_KEY, MODEL
+from src.config_loader import load_production_config, parse_hitl_decision
 from src.graph import build_rfq_graph
 from src.loader import load_rfq_from_boq
 
@@ -101,50 +102,6 @@ def export_triage_artifacts(final_state: dict, brief: str, output_dir: str | Pat
     return json_path, md_path
 
 
-# def run_interactive_triage():
-#     parser = argparse.ArgumentParser(description="EPC RFQ Triage & Margin Guardrail Engine")
-#     parser.add_argument("--boq", type=str, help="Path to client BOQ file (.xlsx or .csv)")
-#     parser.add_argument("--rfq-id", type=str, help="Optional RFQ identifier")
-#     parser.add_argument("--client", type=str, default="Tier-1 EPC Client (KSA)", help="Client name")
-#     parser.add_argument("--project", type=str, default="EPC Industrial Support Package", help="Project name")
-#     parser.add_argument("--location", type=str, default="Al Jubail Industrial City", help="Site location")
-#     args = parser.parse_args()
-
-#     if args.boq:
-#         rfq_data = load_rfq_from_boq(
-#             args.boq,
-#             rfq_id=args.rfq_id,
-#             client=args.client,
-#             project_name=args.project,
-#             site_location=args.location,
-#         )
-#         print(f"[Input] Loaded {len(rfq_data['line_items'])} BOQ line items from {args.boq}")
-#     else:
-#         rfq_data = SAMPLE_RFQ
-
-#     graph = build_rfq_graph()
-#     config = {"configurable": {"thread_id": rfq_data["rfq_id"]}}
-
-#     print(f"[Triage] Evaluating {rfq_data['rfq_id']}...")
-#     state = graph.invoke({"rfq": rfq_data}, config=config)
-
-#     snapshot = graph.get_state(config)
-#     if snapshot.next:
-#         print("\n[HITL PAUSE] Commercial escalation triggered:")
-#         for reason in state.get("escalation_reasons", []):
-#             print(f"  - {reason}")
-#         choice = input("Enter decision (approved/rejected) [approved]: ").strip().lower() or "approved"
-#         notes = input("Override notes [Strategic client retention]: ").strip() or "Strategic client retention"
-#         state = graph.invoke(Command(resume={"decision": choice, "notes": notes}), config=config)
-
-#     print(f"\n[Final Status] {state['final_status']} (Margin: {state['gross_margin_pct']}%)")
-#     brief = generate_executive_brief(state)
-#     print("\n--- Executive Commercial Brief ---\n" + brief)
-
-#     json_path, md_path = export_triage_artifacts(state, brief)
-#     print(f"\n[Export] Saved local triage artifacts -> {json_path.resolve()} & {md_path.resolve()}")
-
-
 def run_interactive_triage():
     parser = argparse.ArgumentParser(description="EPC RFQ Triage & Margin Guardrail Engine")
     parser.add_argument("--boq", type=str, help="Path to client BOQ file (.xlsx or .csv)")
@@ -152,10 +109,13 @@ def run_interactive_triage():
     parser.add_argument("--client", type=str, default="Tier-1 EPC Client (KSA)", help="Client name")
     parser.add_argument("--project", type=str, default="EPC Industrial Support Package", help="Project name")
     parser.add_argument("--location", type=str, default="Al Jubail Industrial City", help="Site location")
+    parser.add_argument("--tier", type=int, choices=[1, 2, 3], default=1, help="Contracting tier (1, 2, or 3)")
+    parser.add_argument("--config", type=str, default="config/lusail_vertex_prod.json", help="Production config JSON")
     parser.add_argument("--resume", type=str, help="Resume a previously paused RFQ by its rfq_id")
     parser.add_argument("--db", type=str, default="rfq_checkpoints.db", help="Path to SQLite checkpoint DB")
     args = parser.parse_args()
 
+    prod_cfg = load_production_config(args.config)
     graph = build_rfq_graph(db_path=args.db)
 
     if args.resume:
@@ -178,8 +138,15 @@ def run_interactive_triage():
         else:
             rfq_data = SAMPLE_RFQ
 
+        rfq_data["tier"] = args.tier
+        rfq_data["priority_account"] = (
+            "PRIORITY_1_SABIC"
+            if any(acct.lower() in rfq_data["client"].lower() for acct in prod_cfg.lead_pipeline.priority_1_accounts)
+            else f"TIER_{args.tier}_STANDARD"
+        )
+
         config = {"configurable": {"thread_id": rfq_data["rfq_id"]}}
-        print(f"[Triage] Evaluating {rfq_data['rfq_id']}...")
+        print(f"[Triage] Evaluating {rfq_data['rfq_id']} (Tier {args.tier} | {rfq_data['priority_account']})...")
         state = graph.invoke({"rfq": rfq_data}, config=config)
         snapshot = graph.get_state(config)
 
@@ -187,7 +154,8 @@ def run_interactive_triage():
         print("\n[HITL PAUSE] Commercial escalation triggered:")
         for reason in state.get("escalation_reasons", []):
             print(f"  - {reason}")
-        choice = input("Enter decision (approved/rejected) [approved]: ").strip().lower() or "approved"
+        raw_choice = input("Enter decision (approved/rejected) [approved]: ")
+        choice = parse_hitl_decision(raw_choice)
         notes = input("Override notes [Strategic client retention]: ").strip() or "Strategic client retention"
         state = graph.invoke(Command(resume={"decision": choice, "notes": notes}), config=config)
 
@@ -197,6 +165,7 @@ def run_interactive_triage():
 
     json_path, md_path = export_triage_artifacts(state, brief)
     print(f"\n[Export] Saved local triage artifacts -> {json_path.resolve()} & {md_path.resolve()}")
+
 
 if __name__ == "__main__":
     run_interactive_triage()
