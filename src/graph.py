@@ -1,4 +1,4 @@
-import sqlite3
+﻿import sqlite3
 from pathlib import Path
 from typing import Literal
 from langgraph.checkpoint.sqlite import SqliteSaver
@@ -10,7 +10,8 @@ from src.schemas import RFQPayload, RFQState
 
 def price_and_triage_node(state: RFQState) -> dict:
     rfq = RFQPayload(**state["rfq"])
-    metrics = compute_boq_metrics(rfq)
+    tier = state["rfq"].get("tier")
+    metrics = compute_boq_metrics(rfq, tier=tier)
     return metrics
 
 
