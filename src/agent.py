@@ -7,6 +7,7 @@ from src.config import GROQ_API_KEY, MODEL
 from src.config_loader import load_production_config, parse_hitl_decision
 from src.graph import build_rfq_graph
 from src.loader import load_rfq_from_boq
+from src.quotation_exporter import export_quotation_files
 
 SAMPLE_RFQ = {
     "rfq_id": "ARIBA-RFQ-2026-0842",
@@ -17,6 +18,7 @@ SAMPLE_RFQ = {
         {
             "item_code": "CRN-100T",
             "description": "100T Mobile Crane + Certified Operator (30 days)",
+            "uom": "Day",
             "quantity": 30,
             "unit_cost_sar": 8500.0,
             "unit_bid_sar": 9600.0,
@@ -24,6 +26,7 @@ SAMPLE_RFQ = {
         {
             "item_code": "RIG-CREW",
             "description": "Aramco-Certified Rigging Crew (30 days)",
+            "uom": "Day",
             "quantity": 30,
             "unit_cost_sar": 4200.0,
             "unit_bid_sar": 4900.0,
@@ -133,6 +136,7 @@ def run_interactive_triage():
                 client=args.client,
                 project_name=args.project,
                 site_location=args.location,
+                multi_sheet=prod_cfg.boq_and_quotation.multi_sheet_enabled,
             )
             print(f"[Input] Loaded {len(rfq_data['line_items'])} BOQ line items from {args.boq}")
         else:
@@ -164,7 +168,9 @@ def run_interactive_triage():
     print("\n--- Executive Commercial Brief ---\n" + brief)
 
     json_path, md_path = export_triage_artifacts(state, brief)
+    quote_csv, quote_xlsx = export_quotation_files(state, config=prod_cfg)
     print(f"\n[Export] Saved local triage artifacts -> {json_path.resolve()} & {md_path.resolve()}")
+    print(f"[Export] Saved quotation software import -> {quote_csv.resolve()} & {quote_xlsx.resolve()}")
 
 
 if __name__ == "__main__":

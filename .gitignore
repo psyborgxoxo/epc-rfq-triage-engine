@@ -9,3 +9,6 @@ triage_brief.md
 
 rfq_checkpoints.db*
 *.sqlite*
+
+quotation_import.csv
+quotation_import.xlsx
