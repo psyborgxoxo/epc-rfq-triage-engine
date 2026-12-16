@@ -1,0 +1,70 @@
+﻿{
+  "company_profile": {
+    "legal_name": "Lusail Vertex Company",
+    "location": "Al Jubail, Kingdom of Saudi Arabia",
+    "aramco_vendor_id": "10121275",
+    "certifications": ["ISO 9001", "ISO 14001", "ISO 45001"],
+    "core_services": [],
+    "approved_capability_statement": "",
+    "email_signature": {
+      "sender_name": "",
+      "title": "",
+      "phone": "",
+      "website": "",
+      "linkedin": ""
+    },
+    "restricted_claims": [
+      "Do not invent unverified project awards or client endorsements",
+      "Do not disclose internal unit cost rates or margin floors"
+    ]
+  },
+  "lead_pipeline": {
+    "priority_1_accounts": [
+      "SABIC",
+      "SABIC Agri-Nutrients",
+      "SABIC Petrokemya",
+      "SABIC Sharq",
+      "SABIC Ibn Zahr"
+    ],
+    "priority_focus_accounts_ksa": [
+      "SABIC",
+      "Saudi Aramco",
+      "Samsung E&A"
+    ],
+    "allowed_statuses": ["New", "Contacted", "Qualified", "Lost", "Won"]
+  },
+  "boq_and_quotation": {
+    "currency": "SAR",
+    "vat_rate_pct": 15.0,
+    "vat_mode": "exclusive",
+    "standard_uoms": ["Day", "Month", "Hour", "Unit", "Lot"],
+    "multi_sheet_enabled": true,
+    "quotation_software_export_columns": [
+      "Line_No",
+      "Item_Code",
+      "Description",
+      "UOM",
+      "Qty",
+      "Unit_Sell_SAR",
+      "Line_Total_Excl_VAT_SAR",
+      "VAT_15_Pct_SAR",
+      "Line_Total_Incl_VAT_SAR"
+    ]
+  },
+  "commercial_approval_rules": {
+    "default_min_gross_margin_pct": 18.0,
+    "tier_margin_overrides": {
+      "1": 18.0,
+      "2": 20.0,
+      "3": 22.0
+    },
+    "executive_approval_threshold_sar": 500000.0,
+    "max_quote_before_director_escalation_sar": 1000000.0,
+    "require_override_reason": true,
+    "approval_hierarchy": [
+      "Estimator",
+      "Commercial Manager",
+      "Executive Director"
+    ]
+  }
+}
