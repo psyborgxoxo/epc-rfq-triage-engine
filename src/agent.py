@@ -1,13 +1,15 @@
 ﻿import argparse
 import json
+import time
 from pathlib import Path
-from groq import Groq
+from groq import APIConnectionError, APITimeoutError, Groq, InternalServerError, RateLimitError
 from langgraph.types import Command
 from src.config import GROQ_API_KEY, MODEL
 from src.config_loader import load_production_config, parse_hitl_decision
 from src.graph import build_rfq_graph
 from src.loader import load_rfq_from_boq
 from src.quotation_exporter import export_quotation_files
+from src.telemetry import TelemetryLogger, retry_with_backoff
 
 SAMPLE_RFQ = {
     "rfq_id": "ARIBA-RFQ-2026-0842",
@@ -35,13 +37,15 @@ SAMPLE_RFQ = {
 }
 
 
-def generate_executive_brief(final_state: dict) -> str:
+def generate_executive_brief(final_state: dict, telemetry: TelemetryLogger | None = None) -> str:
     if not GROQ_API_KEY:
         raise ValueError("GROQ_API_KEY is missing. Add it to .env before running.")
 
+    logger = telemetry or TelemetryLogger()
     client = Groq(api_key=GROQ_API_KEY)
+    rfq_id = final_state["rfq"]["rfq_id"]
     prompt = (
-        f"Write a concise 4-bullet executive commercial brief for RFQ {final_state['rfq']['rfq_id']} "
+        f"Write a concise 4-bullet executive commercial brief for RFQ {rfq_id} "
         f"({final_state['rfq']['project_name']}). "
         f"Total Cost: {final_state['total_cost_sar']:,.2f} SAR | "
         f"Total Bid: {final_state['total_bid_sar']:,.2f} SAR | "
@@ -49,22 +53,56 @@ def generate_executive_brief(final_state: dict) -> str:
         f"Final Status: {final_state['final_status']} | "
         f"Override Notes: {final_state.get('override_notes', 'N/A')}."
     )
-    resp = client.chat.completions.create(
-        model=MODEL,
-        temperature=0.0,
-        messages=[
-            {
-                "role": "system",
-                "content": (
-                    "You are a Senior EPC Commercial Bid Manager in Al Jubail. "
-                    "Use ONLY the exact figures, escalation reasons, and override notes provided. "
-                    "Never invent baselines, pipeline values, schedule percentages, or unverified claims."
-                ),
-            },
-            {"role": "user", "content": prompt},
-        ],
-    )
-    return resp.choices[0].message.content or ""
+    started = time.perf_counter()
+
+    def _call_groq():
+        return client.chat.completions.create(
+            model=MODEL,
+            temperature=0.0,
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You are a Senior EPC Commercial Bid Manager in Al Jubail. "
+                        "Use ONLY the exact figures, escalation reasons, and override notes provided. "
+                        "Never invent baselines, pipeline values, schedule percentages, or unverified claims."
+                    ),
+                },
+                {"role": "user", "content": prompt},
+            ],
+        )
+
+    try:
+        resp = retry_with_backoff(
+            _call_groq,
+            max_retries=4,
+            base_delay=1.5,
+            retryable_exceptions=(RateLimitError, APITimeoutError, APIConnectionError, InternalServerError),
+        )
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        usage = getattr(resp, "usage", None)
+        logger.log_event(
+            stage="STAGE_3_RFQ_TRIAGE",
+            operation="groq_executive_brief",
+            status="SUCCESS",
+            latency_ms=elapsed_ms,
+            model=MODEL,
+            prompt_tokens=int(getattr(usage, "prompt_tokens", 0) or 0),
+            completion_tokens=int(getattr(usage, "completion_tokens", 0) or 0),
+            metadata={"rfq_id": rfq_id, "final_status": final_state["final_status"]},
+        )
+        return resp.choices[0].message.content or ""
+    except Exception as exc:
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        logger.log_event(
+            stage="STAGE_3_RFQ_TRIAGE",
+            operation="groq_executive_brief",
+            status="ERROR",
+            latency_ms=elapsed_ms,
+            model=MODEL,
+            metadata={"rfq_id": rfq_id, "error": str(exc)},
+        )
+        raise
 
 
 def export_triage_artifacts(final_state: dict, brief: str, output_dir: str | Path = ".") -> tuple[Path, Path]:

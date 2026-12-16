@@ -12,3 +12,5 @@ rfq_checkpoints.db*
 
 quotation_import.csv
 quotation_import.xlsx
+
+logs/
