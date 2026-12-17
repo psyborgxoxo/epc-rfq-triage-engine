@@ -7,7 +7,7 @@ from src.agent import export_triage_artifacts
 from src.loader import load_rfq_from_boq
 
 
-def test_auto_approve_healthy_margin():
+def test_auto_approve_healthy_margin(tmp_path):
     rfq = RFQPayload(
         rfq_id="RFQ-AUTO-01",
         client="Ma'aden",
@@ -20,13 +20,13 @@ def test_auto_approve_healthy_margin():
     assert metrics["gross_margin_pct"] == 33.33
     assert metrics["requires_hitl"] is False
 
-    graph = build_rfq_graph()
+    graph = build_rfq_graph(db_path=tmp_path / "test_auto_01.db")
     config = {"configurable": {"thread_id": "test-auto-01"}}
     result = graph.invoke({"rfq": rfq.model_dump()}, config=config)
     assert result["final_status"] == "AUTO_APPROVED"
 
 
-def test_hitl_pause_and_approve_override():
+def test_hitl_pause_and_approve_override(tmp_path):
     rfq = RFQPayload(
         rfq_id="RFQ-LOW-MARGIN",
         client="SABIC",
@@ -35,7 +35,7 @@ def test_hitl_pause_and_approve_override():
             BOQLineItem(item_code="CRN-1", description="100T Crane", quantity=10, unit_cost_sar=9000, unit_bid_sar=10000)
         ],
     )
-    graph = build_rfq_graph()
+    graph = build_rfq_graph(db_path=tmp_path / "test_hitl_approve.db")
     config = {"configurable": {"thread_id": "test-hitl-approve"}}
 
     graph.invoke({"rfq": rfq.model_dump()}, config=config)
@@ -50,7 +50,7 @@ def test_hitl_pause_and_approve_override():
     assert resumed["override_notes"] == "GM approved for key account"
 
 
-def test_hitl_high_value_rejection():
+def test_hitl_high_value_rejection(tmp_path):
     rfq = RFQPayload(
         rfq_id="RFQ-HIGH-VAL",
         client="Saudi Aramco",
@@ -59,7 +59,7 @@ def test_hitl_high_value_rejection():
             BOQLineItem(item_code="PKG-1", description="Turnaround Crew", quantity=100, unit_cost_sar=4000, unit_bid_sar=6000)
         ],
     )
-    graph = build_rfq_graph()
+    graph = build_rfq_graph(db_path=tmp_path / "test_hitl_reject.db")
     config = {"configurable": {"thread_id": "test-hitl-reject"}}
 
     graph.invoke({"rfq": rfq.model_dump()}, config=config)
