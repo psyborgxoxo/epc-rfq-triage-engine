@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 class BOQLineItem(BaseModel):
     item_code: str
     description: str
+    uom: str = "Unit"
     quantity: float = Field(gt=0)
     unit_cost_sar: float = Field(gt=0)
     unit_bid_sar: float = Field(gt=0)
